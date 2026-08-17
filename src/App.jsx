@@ -14,6 +14,12 @@ import {
   Lock,
   Loader2,
   RefreshCw,
+  Target,
+  Users,
+  Quote,
+  BarChart3,
+  Sparkles,
+  ThumbsUp,
 } from "lucide-react";
 import {
   BarChart,
@@ -59,6 +65,29 @@ const QUARTIERS = [
 ];
 const CATEGORIES = ["Voirie / Routes", "Éclairage public", "Emploi / Formation", "Actes administratifs", "Eau", "Autre"];
 const PRIORITES = ["Voirie", "Éclairage", "Eau", "Emploi", "Santé"];
+
+// ⚠️ Contenu d'exemple à remplacer par les vrais engagements de campagne (demande-moi de les mettre à jour)
+const ENGAGEMENTS = [
+  { titre: "Réhabiliter les principaux axes de voirie dégradés", statut: "en_cours" },
+  { titre: "Créer un centre de formation professionnelle pour les jeunes", statut: "a_venir" },
+  { titre: "Moderniser l'éclairage public dans 10 quartiers prioritaires", statut: "a_venir" },
+  { titre: "Mettre en place cette plateforme de proximité citoyenne", statut: "tenu" },
+];
+const STATUT_STYLE = {
+  tenu: { label: "Tenu", bg: "#E7F2EC", fg: "#2F6B4F" },
+  en_cours: { label: "En cours", bg: "#FBEDE0", fg: "#C97A2B" },
+  a_venir: { label: "À venir", bg: "#EEF0F8", fg: "#1B2A6B" },
+};
+
+// ⚠️ Sondage d'exemple — demande-moi de changer la question à tout moment
+const SONDAGE_QUESTION = "Quel équipement public faut-il prioriser à Kaolack ?";
+const SONDAGE_OPTIONS = ["Marché couvert", "Centre de santé", "Terrain de sport", "Éclairage public"];
+
+// ⚠️ Réalisations d'exemple à remplacer par les vraies actions déjà menées
+const REALISATIONS = [
+  { titre: "Distribution de kits scolaires", description: "500 kits remis aux familles de Léona et Médina Baye avant la rentrée.", date: "Sept. 2025" },
+  { titre: "Nettoiement citoyen du marché central", description: "Mobilisation de 80 volontaires pour l'assainissement du grand marché.", date: "Mars 2026" },
+];
 
 const niveauColor = (n) => (n > 25 ? "#B4432F" : n > 10 ? "#C97A2B" : "#2F6B4F");
 
@@ -111,7 +140,7 @@ function StepDots({ stage }) {
 }
 
 // ---------- SITE PUBLIC ----------
-function SitePublic({ votes, addVote, signalements, addSignalement, loading }) {
+function SitePublic({ votes, addVote, signalements, addSignalement, loading, sondage, voteSondage, benevoles, addBenevole, temoignages, addTemoignage }) {
   const [stage, setStage] = useState("categorie"); // categorie | quartier | details | envoi | fini
   const [categorie, setCategorie] = useState(null);
   const [quartier, setQuartier] = useState(null);
@@ -120,6 +149,43 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading }) {
   const [ref, setRef] = useState("");
   const [envoiEnCours, setEnvoiEnCours] = useState(false);
   const [voted, setVoted] = useState([]);
+
+  const [sondageVoteFait, setSondageVoteFait] = useState(false);
+  const [benevNom, setBenevNom] = useState("");
+  const [benevTel, setBenevTel] = useState("");
+  const [benevQuartier, setBenevQuartier] = useState("");
+  const [benevEnvoye, setBenevEnvoye] = useState(false);
+  const [temoNom, setTemoNom] = useState("");
+  const [temoTexte, setTemoTexte] = useState("");
+  const [temoEnvoye, setTemoEnvoye] = useState(false);
+
+  useEffect(() => {
+    try {
+      setSondageVoteFait(localStorage.getItem("kaolack_sondage_vote") === "1");
+    } catch {}
+  }, []);
+
+  const voterSondage = async (option) => {
+    if (sondageVoteFait) return;
+    setSondageVoteFait(true);
+    try { localStorage.setItem("kaolack_sondage_vote", "1"); } catch {}
+    await voteSondage(option);
+  };
+
+  const soumettreBenevole = async () => {
+    if (!benevNom.trim() || !benevTel.trim()) return;
+    await addBenevole({ nom: benevNom.trim(), telephone: benevTel.trim(), quartier: benevQuartier });
+    setBenevEnvoye(true);
+  };
+
+  const soumettreTemoignage = async () => {
+    if (!temoTexte.trim()) return;
+    await addTemoignage({ nom: temoNom.trim() || "Anonyme", texte: temoTexte.trim() });
+    setTemoTexte("");
+    setTemoNom("");
+    setTemoEnvoye(true);
+    setTimeout(() => setTemoEnvoye(false), 4000);
+  };
 
   const reset = () => {
     setStage("categorie");
@@ -147,18 +213,29 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading }) {
   };
 
   const totalVotes = Object.values(votes).reduce((a, b) => a + b, 0);
+  const totalSondage = Object.values(sondage).reduce((a, b) => a + b, 0);
+  const temoignagesApprouves = temoignages.filter((t) => t.approuve);
+
+  const SOUS_NAV = [
+    { id: "realisations", label: "Réalisations" },
+    { id: "engagements", label: "Engagements" },
+    { id: "sondage", label: "Sondage" },
+    { id: "signaler", label: "Signaler" },
+    { id: "rejoindre", label: "Rejoindre" },
+  ];
+  const allerA = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
     <div>
       {/* ---------- HERO ---------- */}
-      <div className="relative overflow-hidden" style={{ background: "linear-gradient(160deg, #1B2A6B 0%, #142057 55%, #0E1638 100%)" }}>
+      <div id="accueil" className="relative overflow-hidden" style={{ background: "linear-gradient(160deg, #1B2A6B 0%, #142057 55%, #0E1638 100%)" }}>
         <WaxPattern />
         <div
           className="absolute -top-24 -right-24 w-96 h-96 rounded-full"
           style={{ background: "radial-gradient(circle, rgba(227,166,103,0.18) 0%, transparent 70%)" }}
         />
-        <div className="relative max-w-3xl mx-auto px-6 pt-14 pb-28 md:pt-20 md:pb-36 text-center">
-          <img src={LOGO_APRODEL} alt="APRODEL" className="mx-auto h-16 md:h-24 w-auto mb-7 drop-shadow-[0_4px_24px_rgba(0,0,0,0.35)]" />
+        <div className="relative max-w-3xl mx-auto px-6 pt-14 pb-16 md:pt-20 md:pb-20 text-center">
+          <img src={LOGO_APRODEL} alt="APRODEL" className="mx-auto h-28 md:h-40 w-auto mb-7 drop-shadow-[0_4px_24px_rgba(0,0,0,0.35)]" />
           <div
             className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] md:text-[11px] tracking-[0.25em] font-semibold mb-6"
             style={{ background: "rgba(227,166,103,0.14)", color: "#E3A667", border: "1px solid rgba(227,166,103,0.35)" }}
@@ -177,7 +254,7 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading }) {
           <p className="max-w-lg mx-auto text-sm md:text-base mb-9" style={{ color: "rgba(255,255,255,0.6)" }}>
             Signalez un problème de votre quartier ou donnez votre priorité — transmis en direct à l'équipe de Moussa Fall.
           </p>
-          <div className="flex flex-wrap gap-3 justify-center">
+          <div className="flex flex-wrap gap-3 justify-center mb-8">
             <a
               href={`https://wa.me/${WHATSAPP_NUMERO}`}
               target="_blank"
@@ -194,6 +271,19 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading }) {
               <Calendar size={16} /> Sam. 21 août — marché de Léona
             </div>
           </div>
+          {/* Sous-navigation */}
+          <div className="flex flex-wrap gap-2 justify-center">
+            {SOUS_NAV.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => allerA(s.id)}
+                className="text-xs font-medium px-3.5 py-1.5 rounded-full transition-colors focus:outline-none focus-visible:ring-2"
+                style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.75)", border: "1px solid rgba(255,255,255,0.15)" }}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
         </div>
         {/* Vague de transition */}
         <svg className="absolute bottom-0 left-0 w-full" viewBox="0 0 1440 60" preserveAspectRatio="none" style={{ height: 40 }}>
@@ -202,7 +292,105 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading }) {
       </div>
 
       {/* ---------- CONTENU (cartes flottantes) ---------- */}
-      <div className="max-w-3xl mx-auto px-5 -mt-10 md:-mt-14 relative z-10 pb-14">
+      <div className="max-w-3xl mx-auto px-5 -mt-6 md:-mt-8 relative z-10 pb-14">
+
+        {/* Réalisations + témoignages */}
+        <div id="realisations" className="rounded-2xl p-6 mb-5 shadow-xl scroll-mt-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
+          <div className="flex items-center gap-2 mb-4">
+            <Sparkles size={18} color="#1B2A6B" />
+            <div className="font-semibold" style={{ color: "#1B2A6B" }}>Ce qu'on a déjà fait ensemble</div>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3 mb-5">
+            {REALISATIONS.map((r, i) => (
+              <div key={i} className="rounded-xl p-4" style={{ background: "#FAF7F1", border: "1px solid #E7E1D5" }}>
+                <div className="text-[10px] font-semibold tracking-wide mb-1" style={{ color: "#C97A2B" }}>{r.date}</div>
+                <div className="text-sm font-semibold mb-1" style={{ color: "#201E1B" }}>{r.titre}</div>
+                <div className="text-xs" style={{ color: "#5A554A" }}>{r.description}</div>
+              </div>
+            ))}
+          </div>
+
+          {temoignagesApprouves.length > 0 && (
+            <div className="space-y-2 mb-5">
+              {temoignagesApprouves.slice(-3).reverse().map((t, i) => (
+                <div key={i} className="flex gap-2.5 text-sm rounded-xl p-3" style={{ background: "#F1EBDD" }}>
+                  <Quote size={14} className="shrink-0 mt-0.5" color="#C97A2B" />
+                  <div>
+                    <div style={{ color: "#3A362F" }}>{t.texte}</div>
+                    <div className="text-xs mt-1 font-medium" style={{ color: "#8A8375" }}>— {t.nom}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="pt-3" style={{ borderTop: "1px solid #F1EBDD" }}>
+            {temoEnvoye ? (
+              <p className="text-sm flex items-center gap-1.5" style={{ color: "#2F6B4F" }}>
+                <CheckCircle2 size={14} /> Merci, ton témoignage sera publié après vérification.
+              </p>
+            ) : (
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input value={temoNom} onChange={(e) => setTemoNom(e.target.value)} placeholder="Ton nom" className="text-sm px-3 py-2 rounded-lg outline-none sm:w-32" style={{ background: "#FAF7F1", border: "1px solid #E7E1D5" }} />
+                <input value={temoTexte} onChange={(e) => setTemoTexte(e.target.value)} placeholder="Partage ton avis ou ton expérience…" className="flex-1 text-sm px-3 py-2 rounded-lg outline-none" style={{ background: "#FAF7F1", border: "1px solid #E7E1D5" }} />
+                <button onClick={soumettreTemoignage} disabled={!temoTexte.trim()} className="text-sm font-semibold px-4 py-2 rounded-lg text-white disabled:opacity-40" style={{ background: "#1B2A6B" }}>
+                  Envoyer
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Engagements */}
+        <div id="engagements" className="rounded-2xl p-6 mb-5 shadow-xl scroll-mt-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
+          <div className="flex items-center gap-2 mb-4">
+            <Target size={18} color="#1B2A6B" />
+            <div className="font-semibold" style={{ color: "#1B2A6B" }}>Nos engagements — suivis publiquement</div>
+          </div>
+          <div className="space-y-2">
+            {ENGAGEMENTS.map((e, i) => {
+              const st = STATUT_STYLE[e.statut];
+              return (
+                <div key={i} className="flex items-center justify-between gap-3 text-sm rounded-lg px-3.5 py-2.5" style={{ background: "#FAF7F1" }}>
+                  <span style={{ color: "#201E1B" }}>{e.titre}</span>
+                  <span className="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full" style={{ background: st.bg, color: st.fg }}>{st.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Sondage */}
+        <div id="sondage" className="rounded-2xl p-6 mb-5 shadow-xl scroll-mt-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
+          <div className="flex items-center gap-2 mb-1">
+            <BarChart3 size={18} color="#1B2A6B" />
+            <div className="font-semibold" style={{ color: "#1B2A6B" }}>Sondage du moment</div>
+          </div>
+          <p className="text-sm mb-4" style={{ color: "#5A554A" }}>{SONDAGE_QUESTION}</p>
+          <div className="space-y-2.5">
+            {SONDAGE_OPTIONS.map((o) => {
+              const count = sondage[o] || 0;
+              const pct = totalSondage > 0 ? Math.max((count / totalSondage) * 100, count > 0 ? 6 : 0) : 0;
+              return (
+                <button key={o} onClick={() => voterSondage(o)} disabled={sondageVoteFait} className="w-full text-left focus:outline-none disabled:cursor-default">
+                  <div className="flex items-center justify-between text-sm mb-1">
+                    <span className="font-medium" style={{ color: "#201E1B" }}>{o}</span>
+                    <span style={{ color: "#8A8375" }}>{count}</span>
+                  </div>
+                  <div className="h-2 rounded-full overflow-hidden" style={{ background: "#F1EBDD" }}>
+                    <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: "#1B2A6B" }} />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {sondageVoteFait && (
+            <p className="text-xs mt-3 flex items-center gap-1.5" style={{ color: "#2F6B4F" }}>
+              <ThumbsUp size={12} /> Merci d'avoir voté !
+            </p>
+          )}
+        </div>
+
         {/* Priorités */}
         <div className="rounded-2xl p-6 mb-5 shadow-xl" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
           <div className="flex items-center gap-2 mb-4">
@@ -240,7 +428,7 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading }) {
         </div>
 
         {/* Signalement — mini widget conversationnel */}
-        <div className="rounded-2xl overflow-hidden shadow-xl" style={{ background: "#1B2A6B" }}>
+        <div id="signaler" className="rounded-2xl overflow-hidden shadow-xl scroll-mt-4" style={{ background: "#1B2A6B" }}>
           <div className="px-6 pt-5 pb-1">
             <div className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
               <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs" style={{ background: "#E3A667", color: "#1B2A6B" }}>!</span>
@@ -336,6 +524,42 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading }) {
           </div>
         </div>
 
+        {/* Rejoindre l'équipe */}
+        <div id="rejoindre" className="rounded-2xl p-6 mt-5 shadow-xl scroll-mt-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
+          <div className="flex items-center gap-2 mb-1">
+            <Users size={18} color="#1B2A6B" />
+            <div className="font-semibold" style={{ color: "#1B2A6B" }}>Rejoindre l'équipe de campagne</div>
+          </div>
+          <p className="text-sm mb-4" style={{ color: "#5A554A" }}>
+            Bénévole, relais de quartier, militant — laisse tes coordonnées, l'équipe te recontacte.
+          </p>
+          {benevEnvoye ? (
+            <p className="text-sm flex items-center gap-1.5" style={{ color: "#2F6B4F" }}>
+              <CheckCircle2 size={15} /> Merci ! L'équipe te recontacte très vite.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              <input value={benevNom} onChange={(e) => setBenevNom(e.target.value)} placeholder="Ton nom" className="w-full text-sm px-3.5 py-3 rounded-xl outline-none" style={{ background: "#FAF7F1", border: "1px solid #E7E1D5" }} />
+              <input value={benevTel} onChange={(e) => setBenevTel(e.target.value)} placeholder="Numéro WhatsApp" className="w-full text-sm px-3.5 py-3 rounded-xl outline-none" style={{ background: "#FAF7F1", border: "1px solid #E7E1D5" }} />
+              <div className="relative">
+                <MapPin size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "#C97A2B" }} />
+                <select value={benevQuartier} onChange={(e) => setBenevQuartier(e.target.value)} className="w-full text-sm pl-9 pr-3 py-3 rounded-xl outline-none appearance-none" style={{ background: "#FAF7F1", border: "1px solid #E7E1D5", color: "#201E1B" }}>
+                  <option value="">Ton quartier (optionnel)</option>
+                  {QUARTIERS.map((q) => <option key={q} value={q}>{q}</option>)}
+                </select>
+              </div>
+              <button
+                onClick={soumettreBenevole}
+                disabled={!benevNom.trim() || !benevTel.trim()}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-white disabled:opacity-50 transition-transform hover:scale-[1.02]"
+                style={{ background: "#1B2A6B" }}
+              >
+                <Users size={15} /> Rejoindre
+              </button>
+            </div>
+          )}
+        </div>
+
         <div className="mt-10 pt-6 flex flex-wrap items-center justify-between gap-3" style={{ borderTop: "1px solid #E7E1D5" }}>
           <a href="https://aprodel.net" target="_blank" rel="noopener noreferrer" className="text-xs font-medium" style={{ color: "#1B2A6B" }}>
             aprodel.net
@@ -352,7 +576,7 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading }) {
 }
 
 // ---------- TABLEAU DE BORD ----------
-function TableauDeBord({ signalements, votes, toggleTraite, loading, refresh }) {
+function TableauDeBord({ signalements, votes, toggleTraite, loading, refresh, sondage, benevoles, temoignages, approuverTemoignage }) {
   const [debloque, setDebloque] = useState(false);
   const [code, setCode] = useState("");
   const [erreur, setErreur] = useState(false);
@@ -391,6 +615,8 @@ function TableauDeBord({ signalements, votes, toggleTraite, loading, refresh }) 
   })).filter((q) => q.total > 0);
 
   const nonTraites = signalements.filter((s) => !s.traite).length;
+  const totalSondage = Object.values(sondage).reduce((a, b) => a + b, 0);
+  const temoignagesEnAttente = temoignages.filter((t) => !t.approuve);
 
   return (
     <div className="max-w-5xl mx-auto px-5 py-8 md:py-10">
@@ -416,20 +642,16 @@ function TableauDeBord({ signalements, votes, toggleTraite, loading, refresh }) 
           <div className="text-xl font-semibold" style={{ color: nonTraites > 0 ? "#B4432F" : "#2F6B4F", fontFamily: "'Space Grotesk', sans-serif" }}>{nonTraites}</div>
         </div>
         <div className="rounded-lg p-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
-          <div className="text-xs font-medium mb-1" style={{ color: "#5A554A" }}>Priorité en tête</div>
-          <div className="text-xl font-semibold" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-            {Object.entries(votes).sort((a, b) => b[1] - a[1])[0]?.[0] || "—"}
-          </div>
+          <div className="text-xs font-medium mb-1" style={{ color: "#5A554A" }}>Bénévoles inscrits</div>
+          <div className="text-xl font-semibold" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>{benevoles.length}</div>
         </div>
         <div className="rounded-lg p-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
-          <div className="text-xs font-medium mb-1" style={{ color: "#5A554A" }}>Votes priorités</div>
-          <div className="text-xl font-semibold" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-            {Object.values(votes).reduce((a, b) => a + b, 0)}
-          </div>
+          <div className="text-xs font-medium mb-1" style={{ color: "#5A554A" }}>Témoignages à valider</div>
+          <div className="text-xl font-semibold" style={{ color: temoignagesEnAttente.length > 0 ? "#C97A2B" : "#2F6B4F", fontFamily: "'Space Grotesk', sans-serif" }}>{temoignagesEnAttente.length}</div>
         </div>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid md:grid-cols-2 gap-4 mb-4">
         <div className="rounded-lg p-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
           <div className="text-sm font-semibold mb-3" style={{ color: "#1B2A6B" }}>Signalements par quartier</div>
           {parQuartier.length === 0 ? (
@@ -472,6 +694,68 @@ function TableauDeBord({ signalements, votes, toggleTraite, loading, refresh }) 
           )}
         </div>
       </div>
+
+      <div className="grid md:grid-cols-2 gap-4 mb-4">
+        <div className="rounded-lg p-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
+          <div className="text-sm font-semibold mb-3" style={{ color: "#1B2A6B" }}>Résultats du sondage</div>
+          {totalSondage === 0 ? (
+            <p className="text-sm" style={{ color: "#8A8375" }}>Aucun vote pour l'instant.</p>
+          ) : (
+            <div className="space-y-2">
+              {SONDAGE_OPTIONS.map((o) => {
+                const count = sondage[o] || 0;
+                const pct = totalSondage > 0 ? Math.round((count / totalSondage) * 100) : 0;
+                return (
+                  <div key={o} className="text-sm">
+                    <div className="flex justify-between mb-1"><span>{o}</span><span style={{ color: "#8A8375" }}>{count} ({pct}%)</span></div>
+                    <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "#F1EBDD" }}>
+                      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "#1B2A6B" }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-lg p-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
+          <div className="text-sm font-semibold mb-3" style={{ color: "#1B2A6B" }}>Bénévoles inscrits</div>
+          {benevoles.length === 0 ? (
+            <p className="text-sm" style={{ color: "#8A8375" }}>Aucune inscription pour l'instant.</p>
+          ) : (
+            <ul className="space-y-2 max-h-48 overflow-y-auto text-sm">
+              {[...benevoles].reverse().map((b, i) => (
+                <li key={i} className="pb-2" style={{ borderBottom: "1px solid #F1EBDD" }}>
+                  <span className="font-medium" style={{ color: "#201E1B" }}>{b.nom}</span>
+                  <span style={{ color: "#8A8375" }}> · {b.telephone}{b.quartier ? ` · ${b.quartier}` : ""}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      <div className="rounded-lg p-4 mb-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
+        <div className="text-sm font-semibold mb-3" style={{ color: "#1B2A6B" }}>Témoignages à valider</div>
+        {temoignagesEnAttente.length === 0 ? (
+          <p className="text-sm" style={{ color: "#8A8375" }}>Rien en attente.</p>
+        ) : (
+          <ul className="space-y-2.5">
+            {temoignagesEnAttente.map((t, i) => (
+              <li key={i} className="flex items-start justify-between gap-3 text-sm pb-2.5" style={{ borderBottom: "1px solid #F1EBDD" }}>
+                <div>
+                  <span className="font-medium" style={{ color: "#201E1B" }}>{t.nom}</span>
+                  <div style={{ color: "#5A554A" }}>{t.texte}</div>
+                </div>
+                <button onClick={() => approuverTemoignage(t)} className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full text-white" style={{ background: "#2F6B4F" }}>
+                  Publier
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <div className="mt-3 text-xs flex items-center gap-1.5" style={{ color: "#8A8375" }}>
         <Clock size={12} /> Données stockées en temps réel — partagées avec toute personne ayant ce lien.
       </div>
@@ -484,58 +768,87 @@ export default function App() {
   const [tab, setTab] = useState("site");
   const [signalements, setSignalements] = useState([]);
   const [votes, setVotes] = useState({});
+  const [sondage, setSondage] = useState({});
+  const [benevoles, setBenevoles] = useState([]);
+  const [temoignages, setTemoignages] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const charger = useCallback(async () => {
     setLoading(true);
-    try {
-      const s = await getValue("signalements");
-      setSignalements(s || []);
-    } catch (e) {
-      console.error("Erreur de chargement", e);
-      setSignalements([]);
-    }
-    try {
-      const v = await getValue("votes-priorites");
-      setVotes(v || {});
-    } catch (e) {
-      console.error("Erreur de chargement", e);
-      setVotes({});
+    const paires = [
+      ["signalements", setSignalements, []],
+      ["votes-priorites", setVotes, {}],
+      ["sondage-votes", setSondage, {}],
+      ["benevoles", setBenevoles, []],
+      ["temoignages", setTemoignages, []],
+    ];
+    for (const [cle, setter, defaut] of paires) {
+      try {
+        const v = await getValue(cle);
+        setter(v || defaut);
+      } catch (e) {
+        console.error("Erreur de chargement", cle, e);
+        setter(defaut);
+      }
     }
     setLoading(false);
   }, []);
 
   useEffect(() => { charger(); }, [charger]);
 
+  // Prise en charge des liens directs (puces NFC, QR codes) : ?vue=rejoindre par ex.
+  useEffect(() => {
+    if (loading) return;
+    const params = new URLSearchParams(window.location.search);
+    const vue = params.get("vue");
+    if (!vue) return;
+    setTab("site");
+    setTimeout(() => {
+      document.getElementById(vue)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 100);
+  }, [loading]);
+
   const addSignalement = async ({ categorie, quartier, texte, nom, ref }) => {
     const nouveau = { categorie, quartier, texte, nom, ref, traite: false, date: new Date().toISOString() };
     const maj = [...signalements, nouveau];
     setSignalements(maj);
-    try {
-      await setValue("signalements", maj);
-    } catch (e) {
-      console.error("Erreur de sauvegarde", e);
-    }
+    try { await setValue("signalements", maj); } catch (e) { console.error("Erreur de sauvegarde", e); }
   };
 
   const toggleTraite = async (ref) => {
     const maj = signalements.map((s) => (s.ref === ref ? { ...s, traite: !s.traite } : s));
     setSignalements(maj);
-    try {
-      await setValue("signalements", maj);
-    } catch (e) {
-      console.error("Erreur de sauvegarde", e);
-    }
+    try { await setValue("signalements", maj); } catch (e) { console.error("Erreur de sauvegarde", e); }
   };
 
   const addVote = async (priorite) => {
     const maj = { ...votes, [priorite]: (votes[priorite] || 0) + 1 };
     setVotes(maj);
-    try {
-      await setValue("votes-priorites", maj);
-    } catch (e) {
-      console.error("Erreur de sauvegarde", e);
-    }
+    try { await setValue("votes-priorites", maj); } catch (e) { console.error("Erreur de sauvegarde", e); }
+  };
+
+  const voteSondage = async (option) => {
+    const maj = { ...sondage, [option]: (sondage[option] || 0) + 1 };
+    setSondage(maj);
+    try { await setValue("sondage-votes", maj); } catch (e) { console.error("Erreur de sauvegarde", e); }
+  };
+
+  const addBenevole = async ({ nom, telephone, quartier }) => {
+    const maj = [...benevoles, { nom, telephone, quartier, date: new Date().toISOString() }];
+    setBenevoles(maj);
+    try { await setValue("benevoles", maj); } catch (e) { console.error("Erreur de sauvegarde", e); }
+  };
+
+  const addTemoignage = async ({ nom, texte }) => {
+    const maj = [...temoignages, { nom, texte, approuve: false, date: new Date().toISOString() }];
+    setTemoignages(maj);
+    try { await setValue("temoignages", maj); } catch (e) { console.error("Erreur de sauvegarde", e); }
+  };
+
+  const approuverTemoignage = async (cible) => {
+    const maj = temoignages.map((t) => (t === cible ? { ...t, approuve: true } : t));
+    setTemoignages(maj);
+    try { await setValue("temoignages", maj); } catch (e) { console.error("Erreur de sauvegarde", e); }
   };
 
   const tabs = [
@@ -550,7 +863,7 @@ export default function App() {
           <img
             src="https://aprodel.net/wp-content/uploads/2025/09/logo-aprodel-bon.png"
             alt="APRODEL"
-            className="h-9 w-auto"
+            className="h-14 w-auto"
           />
           <div className="text-sm font-semibold tracking-tight leading-tight" style={{ fontFamily: "'Space Grotesk', sans-serif", color: "#1B2A6B" }}>
             MOUSSA FALL <span style={{ color: "#C97A2B" }}>·</span> KAOLACK 2027
@@ -579,10 +892,20 @@ export default function App() {
 
       <main>
         {tab === "site" && (
-          <SitePublic votes={votes} addVote={addVote} signalements={signalements} addSignalement={addSignalement} loading={loading} />
+          <SitePublic
+            votes={votes} addVote={addVote}
+            signalements={signalements} addSignalement={addSignalement}
+            loading={loading}
+            sondage={sondage} voteSondage={voteSondage}
+            benevoles={benevoles} addBenevole={addBenevole}
+            temoignages={temoignages} addTemoignage={addTemoignage}
+          />
         )}
         {tab === "dashboard" && (
-          <TableauDeBord signalements={signalements} votes={votes} toggleTraite={toggleTraite} loading={loading} refresh={charger} />
+          <TableauDeBord
+            signalements={signalements} votes={votes} toggleTraite={toggleTraite} loading={loading} refresh={charger}
+            sondage={sondage} benevoles={benevoles} temoignages={temoignages} approuverTemoignage={approuverTemoignage}
+          />
         )}
       </main>
     </div>
