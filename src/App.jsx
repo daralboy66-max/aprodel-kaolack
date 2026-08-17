@@ -76,6 +76,40 @@ function Cachet({ className = "" }) {
   );
 }
 
+function WaxPattern({ opacity = 0.1 }) {
+  return (
+    <svg className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="waxKaolack" width="72" height="72" patternUnits="userSpaceOnUse">
+          <circle cx="36" cy="36" r="1.6" fill="#E3A667" />
+          <path d="M36 10 L46 36 L36 62 L26 36 Z" fill="none" stroke="#E3A667" strokeWidth="0.8" opacity="0.6" />
+          <circle cx="0" cy="0" r="14" fill="none" stroke="#E3A667" strokeWidth="0.6" opacity="0.5" />
+          <circle cx="72" cy="72" r="14" fill="none" stroke="#E3A667" strokeWidth="0.6" opacity="0.5" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#waxKaolack)" opacity={opacity} />
+    </svg>
+  );
+}
+
+function StepDots({ stage }) {
+  const order = ["categorie", "quartier", "details", "fini"];
+  const idx = order.indexOf(stage);
+  return (
+    <div className="flex items-center gap-1.5 mb-5">
+      {order.map((s, i) => (
+        <React.Fragment key={s}>
+          <div
+            className="w-2 h-2 rounded-full transition-all"
+            style={{ background: i <= idx ? "#E3A667" : "rgba(255,255,255,0.25)", transform: i === idx ? "scale(1.4)" : "scale(1)" }}
+          />
+          {i < order.length - 1 && <div className="flex-1 h-px" style={{ background: i < idx ? "#E3A667" : "rgba(255,255,255,0.15)" }} />}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
 // ---------- SITE PUBLIC ----------
 function SitePublic({ votes, addVote, signalements, addSignalement, loading }) {
   const [stage, setStage] = useState("categorie"); // categorie | quartier | details | envoi | fini
@@ -112,159 +146,205 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading }) {
     await addVote(p);
   };
 
+  const totalVotes = Object.values(votes).reduce((a, b) => a + b, 0);
+
   return (
-    <div className="max-w-3xl mx-auto px-5 py-10 md:py-14">
-      <div className="mb-2 text-xs tracking-[0.25em] font-semibold" style={{ color: "#C97A2B" }}>
-        APRODEL · CANDIDAT À LA MAIRIE 2027
-      </div>
-      <h1 className="text-4xl md:text-5xl font-semibold leading-[1.05] mb-3" style={{ fontFamily: "'Space Grotesk', sans-serif", color: "#1B2A6B" }}>
-        Kaolack, ville de demain.
-      </h1>
-      <p className="text-sm font-medium mb-5 italic" style={{ fontFamily: "'Source Serif 4', serif", color: "#C97A2B" }}>
-        « Une vision du développement endogène »
-      </p>
-      <p className="text-lg mb-8 max-w-xl" style={{ fontFamily: "'Source Serif 4', serif", color: "#3A362F" }}>
-        Signalez un problème de votre quartier ou donnez votre priorité — c'est transmis en direct à l'équipe de Moussa Fall.
-      </p>
-
-      <div className="flex flex-wrap gap-3 mb-10">
-        <a
-          href={`https://wa.me/${WHATSAPP_NUMERO}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-md text-sm font-semibold focus:outline-none focus-visible:ring-2"
-          style={{ background: "#2F6B4F", color: "#fff" }}
-        >
-          <MessageCircle size={16} /> Discuter sur WhatsApp
-        </a>
-        <div className="inline-flex items-center gap-2 px-5 py-3 rounded-md text-sm" style={{ background: "#F1EBDD", color: "#8A8375" }}>
-          <Calendar size={16} /> Prochaine rencontre : Sam. 21 août, marché de Léona
+    <div>
+      {/* ---------- HERO ---------- */}
+      <div className="relative overflow-hidden" style={{ background: "linear-gradient(160deg, #1B2A6B 0%, #142057 55%, #0E1638 100%)" }}>
+        <WaxPattern />
+        <div
+          className="absolute -top-24 -right-24 w-96 h-96 rounded-full"
+          style={{ background: "radial-gradient(circle, rgba(227,166,103,0.18) 0%, transparent 70%)" }}
+        />
+        <div className="relative max-w-3xl mx-auto px-6 pt-14 pb-28 md:pt-20 md:pb-36 text-center">
+          <img src={LOGO_APRODEL} alt="APRODEL" className="mx-auto h-16 md:h-24 w-auto mb-7 drop-shadow-[0_4px_24px_rgba(0,0,0,0.35)]" />
+          <div
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] md:text-[11px] tracking-[0.25em] font-semibold mb-6"
+            style={{ background: "rgba(227,166,103,0.14)", color: "#E3A667", border: "1px solid rgba(227,166,103,0.35)" }}
+          >
+            APRODEL · CANDIDAT À LA MAIRIE 2027
+          </div>
+          <h1
+            className="text-4xl md:text-6xl font-semibold leading-[1.05] mb-4 text-white"
+            style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+          >
+            Kaolack, <span style={{ color: "#E3A667" }}>ville de demain.</span>
+          </h1>
+          <p className="text-lg md:text-xl italic mb-3" style={{ fontFamily: "'Source Serif 4', serif", color: "rgba(255,255,255,0.85)" }}>
+            « Une vision du développement endogène »
+          </p>
+          <p className="max-w-lg mx-auto text-sm md:text-base mb-9" style={{ color: "rgba(255,255,255,0.6)" }}>
+            Signalez un problème de votre quartier ou donnez votre priorité — transmis en direct à l'équipe de Moussa Fall.
+          </p>
+          <div className="flex flex-wrap gap-3 justify-center">
+            <a
+              href={`https://wa.me/${WHATSAPP_NUMERO}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold shadow-lg transition-transform hover:scale-[1.03] focus:outline-none focus-visible:ring-2"
+              style={{ background: "#2F6B4F", color: "#fff" }}
+            >
+              <MessageCircle size={16} /> Discuter sur WhatsApp
+            </a>
+            <div
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-full text-sm"
+              style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.8)", border: "1px solid rgba(255,255,255,0.15)" }}
+            >
+              <Calendar size={16} /> Sam. 21 août — marché de Léona
+            </div>
+          </div>
         </div>
-      </div>
-
-      {/* Priorités */}
-      <div className="rounded-lg p-5 mb-6" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
-        <div className="flex items-center gap-2 mb-3">
-          <Megaphone size={18} color="#1B2A6B" />
-          <div className="font-semibold" style={{ color: "#1B2A6B" }}>Votre priorité pour Kaolack</div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {PRIORITES.map((p) => {
-            const on = voted.includes(p);
-            const count = votes[p] || 0;
-            return (
-              <button
-                key={p}
-                onClick={() => vote(p)}
-                disabled={on}
-                className="px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 disabled:cursor-default"
-                style={on ? { background: "#2F6B4F", color: "#fff" } : { background: "#FAF7F1", color: "#3A362F", border: "1px solid #D8D1C2" }}
-              >
-                {p} <span style={{ opacity: 0.7 }}>({count})</span>
-              </button>
-            );
-          })}
-        </div>
+        {/* Vague de transition */}
+        <svg className="absolute bottom-0 left-0 w-full" viewBox="0 0 1440 60" preserveAspectRatio="none" style={{ height: 40 }}>
+          <path d="M0,32 C240,64 480,0 720,16 C960,32 1200,60 1440,24 L1440,60 L0,60 Z" fill="#FAF7F1" />
+        </svg>
       </div>
 
-      {/* Signalement — mini widget conversationnel */}
-      <div className="rounded-lg overflow-hidden" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
-        <div className="px-4 py-3" style={{ background: "#1B2A6B" }}>
-          <div className="text-sm font-semibold text-white">Signaler un problème</div>
+      {/* ---------- CONTENU (cartes flottantes) ---------- */}
+      <div className="max-w-3xl mx-auto px-5 -mt-10 md:-mt-14 relative z-10 pb-14">
+        {/* Priorités */}
+        <div className="rounded-2xl p-6 mb-5 shadow-xl" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
+          <div className="flex items-center gap-2 mb-4">
+            <Megaphone size={18} color="#1B2A6B" />
+            <div className="font-semibold" style={{ color: "#1B2A6B" }}>Votre priorité pour Kaolack</div>
+          </div>
+          <div className="space-y-2.5">
+            {PRIORITES.map((p) => {
+              const on = voted.includes(p);
+              const count = votes[p] || 0;
+              const pct = totalVotes > 0 ? Math.max((count / totalVotes) * 100, count > 0 ? 6 : 0) : 0;
+              return (
+                <button
+                  key={p}
+                  onClick={() => vote(p)}
+                  disabled={on}
+                  className="w-full text-left group focus:outline-none disabled:cursor-default"
+                >
+                  <div className="flex items-center justify-between text-sm mb-1">
+                    <span className="font-medium flex items-center gap-1.5" style={{ color: on ? "#2F6B4F" : "#201E1B" }}>
+                      {on && <CheckCircle2 size={13} />} {p}
+                    </span>
+                    <span style={{ color: "#8A8375" }}>{count}</span>
+                  </div>
+                  <div className="h-2 rounded-full overflow-hidden" style={{ background: "#F1EBDD" }}>
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{ width: `${pct}%`, background: on ? "#2F6B4F" : "#C97A2B" }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <div className="p-4">
-          {stage === "categorie" && (
-            <>
-              <p className="text-sm mb-3" style={{ color: "#5A554A" }}>De quoi s'agit-il ?</p>
-              <div className="grid grid-cols-2 gap-2">
-                {CATEGORIES.map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => { setCategorie(c); setStage("quartier"); }}
-                    className="text-left text-sm rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2"
+
+        {/* Signalement — mini widget conversationnel */}
+        <div className="rounded-2xl overflow-hidden shadow-xl" style={{ background: "#1B2A6B" }}>
+          <div className="px-6 pt-5 pb-1">
+            <div className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
+              <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs" style={{ background: "#E3A667", color: "#1B2A6B" }}>!</span>
+              Signaler un problème
+            </div>
+            <StepDots stage={stage} />
+          </div>
+          <div className="p-6 pt-2 rounded-t-2xl" style={{ background: "#fff" }}>
+            {stage === "categorie" && (
+              <>
+                <p className="text-sm mb-3" style={{ color: "#5A554A" }}>De quoi s'agit-il ?</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {CATEGORIES.map((c) => (
+                    <button
+                      key={c}
+                      onClick={() => { setCategorie(c); setStage("quartier"); }}
+                      className="text-left text-sm rounded-xl px-3.5 py-2.5 transition-all hover:shadow-md focus:outline-none focus-visible:ring-2"
+                      style={{ background: "#FAF7F1", border: "1px solid #E7E1D5", color: "#201E1B" }}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {stage === "quartier" && (
+              <>
+                <p className="text-sm mb-3" style={{ color: "#5A554A" }}>Dans quel quartier ?</p>
+                <div className="relative">
+                  <MapPin size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "#C97A2B" }} />
+                  <select
+                    defaultValue=""
+                    onChange={(e) => { if (e.target.value) { setQuartier(e.target.value); setStage("details"); } }}
+                    className="w-full text-sm pl-9 pr-3 py-3 rounded-xl outline-none appearance-none"
                     style={{ background: "#FAF7F1", border: "1px solid #E7E1D5", color: "#201E1B" }}
                   >
-                    {c}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+                    <option value="" disabled>Choisir un quartier…</option>
+                    {QUARTIERS.map((q) => (
+                      <option key={q} value={q}>{q}</option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
 
-          {stage === "quartier" && (
-            <>
-              <p className="text-sm mb-3" style={{ color: "#5A554A" }}>Dans quel quartier ?</p>
-              <div className="relative">
-                <MapPin size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "#C97A2B" }} />
-                <select
-                  defaultValue=""
-                  onChange={(e) => { if (e.target.value) { setQuartier(e.target.value); setStage("details"); } }}
-                  className="w-full text-sm pl-9 pr-3 py-2.5 rounded-md outline-none appearance-none"
+            {stage === "details" && (
+              <div className="space-y-2.5">
+                <p className="text-sm" style={{ color: "#5A554A" }}>
+                  <span className="font-medium" style={{ color: "#1B2A6B" }}>{categorie}</span> · {quartier} — décris le problème :
+                </p>
+                <textarea
+                  value={texte}
+                  onChange={(e) => setTexte(e.target.value)}
+                  rows={3}
+                  placeholder="Ex : trou important devant l'école..."
+                  className="w-full text-sm px-3.5 py-3 rounded-xl outline-none resize-none"
                   style={{ background: "#FAF7F1", border: "1px solid #E7E1D5", color: "#201E1B" }}
+                />
+                <input
+                  value={nom}
+                  onChange={(e) => setNom(e.target.value)}
+                  placeholder="Ton nom (optionnel)"
+                  className="w-full text-sm px-3.5 py-3 rounded-xl outline-none"
+                  style={{ background: "#FAF7F1", border: "1px solid #E7E1D5", color: "#201E1B" }}
+                />
+                <button
+                  onClick={soumettre}
+                  disabled={!texte.trim() || envoiEnCours}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-white disabled:opacity-50 transition-transform hover:scale-[1.02] focus:outline-none focus-visible:ring-2"
+                  style={{ background: "#2F6B4F" }}
                 >
-                  <option value="" disabled>Choisir un quartier…</option>
-                  {QUARTIERS.map((q) => (
-                    <option key={q} value={q}>{q}</option>
-                  ))}
-                </select>
+                  {envoiEnCours ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+                  Envoyer le signalement
+                </button>
               </div>
-            </>
-          )}
+            )}
 
-          {stage === "details" && (
-            <div className="space-y-2.5">
-              <p className="text-sm" style={{ color: "#5A554A" }}>
-                {categorie} · {quartier} — décris le problème :
-              </p>
-              <textarea
-                value={texte}
-                onChange={(e) => setTexte(e.target.value)}
-                rows={3}
-                placeholder="Ex : trou important devant l'école..."
-                className="w-full text-sm px-3 py-2 rounded-md outline-none resize-none"
-                style={{ background: "#FAF7F1", border: "1px solid #E7E1D5", color: "#201E1B" }}
-              />
-              <input
-                value={nom}
-                onChange={(e) => setNom(e.target.value)}
-                placeholder="Ton nom (optionnel)"
-                className="w-full text-sm px-3 py-2 rounded-md outline-none"
-                style={{ background: "#FAF7F1", border: "1px solid #E7E1D5", color: "#201E1B" }}
-              />
-              <button
-                onClick={soumettre}
-                disabled={!texte.trim() || envoiEnCours}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold text-white disabled:opacity-50 focus:outline-none focus-visible:ring-2"
-                style={{ background: "#2F6B4F" }}
-              >
-                {envoiEnCours ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
-                Envoyer le signalement
-              </button>
-            </div>
-          )}
-
-          {stage === "fini" && (
-            <div className="text-sm space-y-2">
-              <div className="flex items-center gap-1.5" style={{ color: "#2F6B4F" }}>
-                <CheckCircle2 size={16} /> Signalement enregistré — Réf #KAO-{ref}
+            {stage === "fini" && (
+              <div className="text-sm space-y-3 py-2">
+                <div className="w-11 h-11 rounded-full flex items-center justify-center" style={{ background: "#E7F2EC" }}>
+                  <CheckCircle2 size={22} color="#2F6B4F" />
+                </div>
+                <div>
+                  <div className="font-semibold mb-1" style={{ color: "#201E1B" }}>Signalement enregistré</div>
+                  <div style={{ color: "#8A8375" }}>Réf #KAO-{ref} — réponse sous 4h.</div>
+                </div>
+                <button onClick={reset} className="text-xs font-medium underline" style={{ color: "#1B2A6B" }}>
+                  Faire un nouveau signalement
+                </button>
               </div>
-              <p style={{ color: "#8A8375" }}>L'équipe de Moussa Fall y répondra sous 4h.</p>
-              <button onClick={reset} className="text-xs font-medium underline" style={{ color: "#1B2A6B" }}>
-                Faire un nouveau signalement
-              </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
 
-      <div className="mt-10 pt-6 flex flex-wrap items-center justify-between gap-3" style={{ borderTop: "1px solid #E7E1D5" }}>
-        <a href="https://aprodel.net" target="_blank" rel="noopener noreferrer" className="text-xs font-medium" style={{ color: "#1B2A6B" }}>
-          aprodel.net
-        </a>
-        <div className="flex items-center gap-4 text-xs" style={{ color: "#8A8375" }}>
-          <a href="https://www.facebook.com/profile.php?id=100044647404046" target="_blank" rel="noopener noreferrer" className="hover:underline">Facebook</a>
-          <a href="https://www.youtube.com/@prodel1902" target="_blank" rel="noopener noreferrer" className="hover:underline">YouTube</a>
-          <a href="https://www.tiktok.com/@aprodel.digital" target="_blank" rel="noopener noreferrer" className="hover:underline">TikTok</a>
+        <div className="mt-10 pt-6 flex flex-wrap items-center justify-between gap-3" style={{ borderTop: "1px solid #E7E1D5" }}>
+          <a href="https://aprodel.net" target="_blank" rel="noopener noreferrer" className="text-xs font-medium" style={{ color: "#1B2A6B" }}>
+            aprodel.net
+          </a>
+          <div className="flex items-center gap-4 text-xs" style={{ color: "#8A8375" }}>
+            <a href="https://www.facebook.com/profile.php?id=100044647404046" target="_blank" rel="noopener noreferrer" className="hover:underline">Facebook</a>
+            <a href="https://www.youtube.com/@prodel1902" target="_blank" rel="noopener noreferrer" className="hover:underline">YouTube</a>
+            <a href="https://www.tiktok.com/@aprodel.digital" target="_blank" rel="noopener noreferrer" className="hover:underline">TikTok</a>
+          </div>
         </div>
       </div>
     </div>
