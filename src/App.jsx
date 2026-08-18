@@ -20,6 +20,8 @@ import {
   BarChart3,
   Sparkles,
   ThumbsUp,
+  Mic,
+  Play,
 } from "lucide-react";
 import {
   BarChart,
@@ -30,12 +32,13 @@ import {
   ResponsiveContainer,
   Cell,
 } from "recharts";
-import { getValue, setValue } from "./lib/supabaseClient";
+import { getValue, setValue, uploadMediaFile, supprimerMediaFile } from "./lib/supabaseClient";
 
 // ---------- Config à personnaliser ----------
 const WHATSAPP_NUMERO = "221772706140";
 const CODE_ACCES_EQUIPE = "APRODEL2027"; // ⚠️ à changer — protection légère, pas une vraie sécurité
 const LOGO_APRODEL = "https://aprodel.net/wp-content/uploads/2025/09/logo-aprodel-bon.png";
+const PHOTO_LEADER = "https://aprodel.net/wp-content/uploads/2025/09/moussa-fall-1.png";
 
 // Liste officielle des quartiers de la commune de Kaolack, groupés par zone
 // Source : Plan d'Action de Réinstallation PROMOVILLES / BAD, commune de Kaolack, 2022
@@ -83,7 +86,7 @@ const STATUT_STYLE = {
 const SONDAGE_QUESTION = "Quel équipement public faut-il prioriser à Kaolack ?";
 const SONDAGE_OPTIONS = ["Marché couvert", "Centre de santé", "Terrain de sport", "Éclairage public"];
 
-// ⚠️ Réalisations d'exemple à remplacer par les vraies actions déjà menées
+// Les panels/podcasts sont gérés dynamiquement depuis l'onglet Équipe → Médias (upload direct).
 const REALISATIONS = [
   { titre: "Distribution de kits scolaires", description: "500 kits remis aux familles de Léona et Médina Baye avant la rentrée.", date: "Sept. 2025" },
   { titre: "Nettoiement citoyen du marché central", description: "Mobilisation de 80 volontaires pour l'assainissement du grand marché.", date: "Mars 2026" },
@@ -103,6 +106,24 @@ function Cachet({ className = "" }) {
       </span>
     </div>
   );
+}
+
+// Convertit un lien YouTube/Facebook en URL de lecteur intégré (embed).
+function infosDirect(lien) {
+  if (!lien) return null;
+  try {
+    const u = new URL(lien);
+    if (u.hostname.includes("youtu")) {
+      let id = u.searchParams.get("v");
+      if (!id && u.hostname.includes("youtu.be")) id = u.pathname.slice(1);
+      if (!id && u.pathname.includes("/live/")) id = u.pathname.split("/live/")[1];
+      if (id) return { type: "youtube", embed: `https://www.youtube.com/embed/${id}?autoplay=0` };
+    }
+    if (u.hostname.includes("facebook.com")) {
+      return { type: "facebook", embed: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(lien)}&show_text=0` };
+    }
+  } catch {}
+  return { type: "autre", embed: null };
 }
 
 function WaxPattern({ opacity = 0.1 }) {
@@ -140,7 +161,7 @@ function StepDots({ stage }) {
 }
 
 // ---------- SITE PUBLIC ----------
-function SitePublic({ votes, addVote, signalements, addSignalement, loading, sondage, voteSondage, benevoles, addBenevole, temoignages, addTemoignage }) {
+function SitePublic({ votes, addVote, signalements, addSignalement, loading, sondage, voteSondage, benevoles, addBenevole, temoignages, addTemoignage, medias, direct }) {
   const [stage, setStage] = useState("categorie"); // categorie | quartier | details | envoi | fini
   const [categorie, setCategorie] = useState(null);
   const [quartier, setQuartier] = useState(null);
@@ -217,7 +238,9 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading, son
   const temoignagesApprouves = temoignages.filter((t) => t.approuve);
 
   const SOUS_NAV = [
+    { id: "direct", label: direct?.actif ? "🔴 En direct" : "Direct" },
     { id: "realisations", label: "Réalisations" },
+    { id: "medias", label: "Médias" },
     { id: "engagements", label: "Engagements" },
     { id: "sondage", label: "Sondage" },
     { id: "signaler", label: "Signaler" },
@@ -233,6 +256,21 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading, son
         <div
           className="absolute -top-24 -right-24 w-96 h-96 rounded-full"
           style={{ background: "radial-gradient(circle, rgba(227,166,103,0.18) 0%, transparent 70%)" }}
+        />
+        {/* Photo du leader — côté gauche */}
+        <img
+          src={PHOTO_LEADER}
+          alt="Moussa Fall"
+          className="hidden lg:block absolute left-0 bottom-0 h-[92%] w-auto object-cover object-top"
+          style={{ maskImage: "linear-gradient(to right, black 55%, transparent 96%), linear-gradient(to top, transparent 0%, black 12%)", maskComposite: "intersect", WebkitMaskImage: "linear-gradient(to right, black 55%, transparent 96%), linear-gradient(to top, transparent 0%, black 12%)", WebkitMaskComposite: "source-in", opacity: 0.92 }}
+        />
+        {/* Photo du leader — côté droit (miroir) */}
+        <img
+          src={PHOTO_LEADER}
+          alt=""
+          aria-hidden="true"
+          className="hidden lg:block absolute right-0 bottom-0 h-[92%] w-auto object-cover object-top"
+          style={{ transform: "scaleX(-1)", maskImage: "linear-gradient(to right, black 55%, transparent 96%), linear-gradient(to top, transparent 0%, black 12%)", maskComposite: "intersect", WebkitMaskImage: "linear-gradient(to right, black 55%, transparent 96%), linear-gradient(to top, transparent 0%, black 12%)", WebkitMaskComposite: "source-in", opacity: 0.92 }}
         />
         <div className="relative max-w-3xl mx-auto px-6 pt-14 pb-16 md:pt-20 md:pb-20 text-center">
           <img src={LOGO_APRODEL} alt="APRODEL" className="mx-auto h-28 md:h-40 w-auto mb-7 drop-shadow-[0_4px_24px_rgba(0,0,0,0.35)]" />
@@ -277,8 +315,12 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading, son
               <button
                 key={s.id}
                 onClick={() => allerA(s.id)}
-                className="text-xs font-medium px-3.5 py-1.5 rounded-full transition-colors focus:outline-none focus-visible:ring-2"
-                style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.75)", border: "1px solid rgba(255,255,255,0.15)" }}
+                className={`text-xs font-medium px-3.5 py-1.5 rounded-full transition-colors focus:outline-none focus-visible:ring-2 ${s.id === "direct" && direct?.actif ? "animate-pulse" : ""}`}
+                style={
+                  s.id === "direct" && direct?.actif
+                    ? { background: "#B4432F", color: "#fff", border: "1px solid #B4432F" }
+                    : { background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.75)", border: "1px solid rgba(255,255,255,0.15)" }
+                }
               >
                 {s.label}
               </button>
@@ -293,6 +335,54 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading, son
 
       {/* ---------- CONTENU (cartes flottantes) ---------- */}
       <div className="max-w-3xl mx-auto px-5 -mt-6 md:-mt-8 relative z-10 pb-14">
+
+        {/* En direct */}
+        <div id="direct" className="rounded-2xl overflow-hidden mb-5 shadow-xl scroll-mt-4" style={{ background: "#0E1638" }}>
+          {direct?.actif && direct?.lien ? (
+            <>
+              <div className="px-5 pt-4 pb-3 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: "#B4432F" }} />
+                <span className="text-xs font-semibold tracking-wide text-white">EN DIRECT</span>
+                {direct.titre && <span className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>— {direct.titre}</span>}
+              </div>
+              {(() => {
+                const info = infosDirect(direct.lien);
+                return info?.embed ? (
+                  <iframe
+                    src={info.embed}
+                    className="w-full aspect-video"
+                    style={{ border: 0 }}
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    title="Direct"
+                  />
+                ) : (
+                  <div className="p-6 text-center">
+                    <a href={direct.lien} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-5 py-3 rounded-full text-sm font-semibold" style={{ background: "#B4432F", color: "#fff" }}>
+                      <Play size={15} /> Regarder le direct
+                    </a>
+                  </div>
+                );
+              })()}
+            </>
+          ) : (
+            <div className="px-6 py-10 text-center">
+              <div className="w-11 h-11 rounded-full flex items-center justify-center mx-auto mb-3" style={{ background: "rgba(255,255,255,0.08)" }}>
+                <Play size={18} color="rgba(255,255,255,0.5)" />
+              </div>
+              <p className="text-sm" style={{ color: "rgba(255,255,255,0.65)" }}>Aucun direct en cours pour le moment.</p>
+              <a
+                href={`https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent("Préviens-moi du prochain direct de Moussa Fall")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block mt-3 text-xs font-medium underline"
+                style={{ color: "#E3A667" }}
+              >
+                Être prévenu(e) du prochain direct
+              </a>
+            </div>
+          )}
+        </div>
 
         {/* Réalisations + témoignages */}
         <div id="realisations" className="rounded-2xl p-6 mb-5 shadow-xl scroll-mt-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
@@ -339,6 +429,35 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading, son
               </div>
             )}
           </div>
+        </div>
+
+        {/* Médias — panels & podcasts */}
+        <div id="medias" className="rounded-2xl p-6 mb-5 shadow-xl scroll-mt-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
+          <div className="flex items-center gap-2 mb-4">
+            <Mic size={18} color="#1B2A6B" />
+            <div className="font-semibold" style={{ color: "#1B2A6B" }}>Panels & podcasts</div>
+          </div>
+          {medias.length === 0 ? (
+            <p className="text-sm" style={{ color: "#8A8375" }}>Aucun contenu pour l'instant — les panels et podcasts publiés apparaîtront ici.</p>
+          ) : (
+            <div className="grid sm:grid-cols-2 gap-4">
+              {[...medias].reverse().map((m, i) => (
+                <div key={i} className="rounded-xl overflow-hidden" style={{ background: "#FAF7F1", border: "1px solid #E7E1D5" }}>
+                  {m.type === "video" ? (
+                    <video src={m.url} controls className="w-full aspect-video bg-black" />
+                  ) : (
+                    <div className="p-4 flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: "#1B2A6B" }}>
+                        <Mic size={15} color="#fff" />
+                      </div>
+                      <audio src={m.url} controls className="w-full" />
+                    </div>
+                  )}
+                  <div className="px-3.5 py-2.5 text-sm font-medium" style={{ color: "#201E1B" }}>{m.titre}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Engagements */}
@@ -576,7 +695,31 @@ function SitePublic({ votes, addVote, signalements, addSignalement, loading, son
 }
 
 // ---------- TABLEAU DE BORD ----------
-function TableauDeBord({ signalements, votes, toggleTraite, loading, refresh, sondage, benevoles, temoignages, approuverTemoignage }) {
+function TableauDeBord({ signalements, votes, toggleTraite, loading, refresh, sondage, benevoles, temoignages, approuverTemoignage, medias, addMedia, retirerMedia, direct, majDirect }) {
+  const [uploadTitre, setUploadTitre] = useState("");
+  const [uploadFichier, setUploadFichier] = useState(null);
+  const [uploadEnCours, setUploadEnCours] = useState(false);
+  const [uploadErreur, setUploadErreur] = useState("");
+
+  const [directTitre, setDirectTitre] = useState(direct?.titre || "");
+  const [directLien, setDirectLien] = useState(direct?.lien || "");
+
+  const lancerUpload = async () => {
+    if (!uploadTitre.trim() || !uploadFichier) return;
+    setUploadEnCours(true);
+    setUploadErreur("");
+    try {
+      await addMedia(uploadTitre.trim(), uploadFichier);
+      setUploadTitre("");
+      setUploadFichier(null);
+      document.getElementById("champ-fichier-media").value = "";
+    } catch (e) {
+      console.error(e);
+      setUploadErreur("Échec de l'envoi — vérifie que le bucket \"medias\" existe sur Supabase (voir README).");
+    }
+    setUploadEnCours(false);
+  };
+
   const [debloque, setDebloque] = useState(false);
   const [code, setCode] = useState("");
   const [erreur, setErreur] = useState(false);
@@ -630,6 +773,52 @@ function TableauDeBord({ signalements, votes, toggleTraite, loading, refresh, so
         <button onClick={refresh} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md" style={{ color: "#5A554A", border: "1px solid #E7E1D5" }}>
           <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Actualiser
         </button>
+      </div>
+
+      <div className="rounded-lg p-4 mb-4" style={{ background: direct?.actif ? "#FBEDE0" : "#fff", border: `1px solid ${direct?.actif ? "#E3A667" : "#E7E1D5"}` }}>
+        <div className="flex items-center gap-2 mb-3">
+          {direct?.actif && <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: "#B4432F" }} />}
+          <div className="text-sm font-semibold" style={{ color: "#1B2A6B" }}>Diffusion en direct</div>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2 mb-3">
+          <input
+            value={directTitre}
+            onChange={(e) => setDirectTitre(e.target.value)}
+            placeholder="Titre (ex. Meeting place Léona)"
+            className="text-sm px-3 py-2 rounded-md outline-none flex-1"
+            style={{ background: "#fff", border: "1px solid #E7E1D5" }}
+          />
+          <input
+            value={directLien}
+            onChange={(e) => setDirectLien(e.target.value)}
+            placeholder="Lien YouTube Live ou Facebook Live"
+            className="text-sm px-3 py-2 rounded-md outline-none flex-1"
+            style={{ background: "#fff", border: "1px solid #E7E1D5" }}
+          />
+        </div>
+        <div className="flex gap-2">
+          {!direct?.actif ? (
+            <button
+              onClick={() => majDirect({ actif: true, titre: directTitre.trim(), lien: directLien.trim() })}
+              disabled={!directLien.trim()}
+              className="text-sm font-semibold px-4 py-2 rounded-md text-white disabled:opacity-40"
+              style={{ background: "#B4432F" }}
+            >
+              Démarrer le direct
+            </button>
+          ) : (
+            <button
+              onClick={() => majDirect({ actif: false, titre: directTitre.trim(), lien: directLien.trim() })}
+              className="text-sm font-semibold px-4 py-2 rounded-md text-white"
+              style={{ background: "#5A554A" }}
+            >
+              Arrêter le direct
+            </button>
+          )}
+        </div>
+        <p className="text-xs mt-2" style={{ color: "#8A8375" }}>
+          Colle le lien de ton live YouTube ou Facebook, puis "Démarrer le direct" — il apparaît immédiatement sur le site public.
+        </p>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
@@ -736,6 +925,50 @@ function TableauDeBord({ signalements, votes, toggleTraite, loading, refresh, so
       </div>
 
       <div className="rounded-lg p-4 mb-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
+        <div className="text-sm font-semibold mb-3" style={{ color: "#1B2A6B" }}>Médias — panels & podcasts</div>
+        <div className="flex flex-col sm:flex-row gap-2 mb-4">
+          <input
+            value={uploadTitre}
+            onChange={(e) => setUploadTitre(e.target.value)}
+            placeholder="Titre (ex. Panel — Vision pour Kaolack)"
+            className="text-sm px-3 py-2 rounded-md outline-none flex-1"
+            style={{ background: "#FAF7F1", border: "1px solid #E7E1D5" }}
+          />
+          <input
+            id="champ-fichier-media"
+            type="file"
+            accept="video/*,audio/*"
+            onChange={(e) => setUploadFichier(e.target.files?.[0] || null)}
+            className="text-sm"
+          />
+          <button
+            onClick={lancerUpload}
+            disabled={!uploadTitre.trim() || !uploadFichier || uploadEnCours}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-md text-white disabled:opacity-40 shrink-0"
+            style={{ background: "#1B2A6B" }}
+          >
+            {uploadEnCours ? <Loader2 size={14} className="animate-spin" /> : null}
+            Envoyer
+          </button>
+        </div>
+        {uploadErreur && <p className="text-xs mb-3" style={{ color: "#B4432F" }}>{uploadErreur}</p>}
+        {medias.length === 0 ? (
+          <p className="text-sm" style={{ color: "#8A8375" }}>Aucun fichier envoyé pour l'instant.</p>
+        ) : (
+          <ul className="space-y-2">
+            {[...medias].reverse().map((m, i) => (
+              <li key={i} className="flex items-center justify-between gap-3 text-sm pb-2" style={{ borderBottom: "1px solid #F1EBDD" }}>
+                <span style={{ color: "#201E1B" }}>{m.titre} <span style={{ color: "#8A8375" }}>({m.type})</span></span>
+                <button onClick={() => retirerMedia(m)} className="shrink-0 text-xs font-medium" style={{ color: "#B4432F" }}>
+                  Retirer
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="rounded-lg p-4 mb-4" style={{ background: "#fff", border: "1px solid #E7E1D5" }}>
         <div className="text-sm font-semibold mb-3" style={{ color: "#1B2A6B" }}>Témoignages à valider</div>
         {temoignagesEnAttente.length === 0 ? (
           <p className="text-sm" style={{ color: "#8A8375" }}>Rien en attente.</p>
@@ -771,6 +1004,8 @@ export default function App() {
   const [sondage, setSondage] = useState({});
   const [benevoles, setBenevoles] = useState([]);
   const [temoignages, setTemoignages] = useState([]);
+  const [medias, setMedias] = useState([]);
+  const [direct, setDirect] = useState({ actif: false, titre: "", lien: "" });
   const [loading, setLoading] = useState(true);
 
   const charger = useCallback(async () => {
@@ -781,6 +1016,8 @@ export default function App() {
       ["sondage-votes", setSondage, {}],
       ["benevoles", setBenevoles, []],
       ["temoignages", setTemoignages, []],
+      ["medias-list", setMedias, []],
+      ["direct", setDirect, { actif: false, titre: "", lien: "" }],
     ];
     for (const [cle, setter, defaut] of paires) {
       try {
@@ -851,6 +1088,26 @@ export default function App() {
     try { await setValue("temoignages", maj); } catch (e) { console.error("Erreur de sauvegarde", e); }
   };
 
+  const addMedia = async (titre, fichier) => {
+    const { url, chemin } = await uploadMediaFile(fichier);
+    const type = fichier.type.startsWith("audio") ? "audio" : "video";
+    const maj = [...medias, { titre, url, chemin, type, date: new Date().toISOString() }];
+    setMedias(maj);
+    await setValue("medias-list", maj);
+  };
+
+  const retirerMedia = async (cible) => {
+    const maj = medias.filter((m) => m !== cible);
+    setMedias(maj);
+    try { await setValue("medias-list", maj); } catch (e) { console.error("Erreur de sauvegarde", e); }
+    try { await supprimerMediaFile(cible.chemin); } catch (e) { console.error("Erreur de suppression fichier", e); }
+  };
+
+  const majDirect = async (nouveauDirect) => {
+    setDirect(nouveauDirect);
+    try { await setValue("direct", nouveauDirect); } catch (e) { console.error("Erreur de sauvegarde", e); }
+  };
+
   const tabs = [
     { id: "site", label: "Site public", icon: Home },
     { id: "dashboard", label: "Équipe", icon: LayoutDashboard },
@@ -899,12 +1156,16 @@ export default function App() {
             sondage={sondage} voteSondage={voteSondage}
             benevoles={benevoles} addBenevole={addBenevole}
             temoignages={temoignages} addTemoignage={addTemoignage}
+            medias={medias}
+            direct={direct}
           />
         )}
         {tab === "dashboard" && (
           <TableauDeBord
             signalements={signalements} votes={votes} toggleTraite={toggleTraite} loading={loading} refresh={charger}
             sondage={sondage} benevoles={benevoles} temoignages={temoignages} approuverTemoignage={approuverTemoignage}
+            medias={medias} addMedia={addMedia} retirerMedia={retirerMedia}
+            direct={direct} majDirect={majDirect}
           />
         )}
       </main>
